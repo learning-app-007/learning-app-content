@@ -25,9 +25,9 @@ def list_lessons() -> list[Lesson]:
     return data.list_lessons()
 
 
-@app.get("/api/content/lessons/{slug}")
-def get_lesson(slug: str) -> Lesson:
-    lesson = data.get_lesson(slug)
+@app.get("/api/content/lessons/{lesson_id}")
+def get_lesson(lesson_id: str) -> Lesson:
+    lesson = data.get_lesson(lesson_id)
     if lesson is None:
         raise HTTPException(status_code=404, detail="Lesson not found")
     return lesson

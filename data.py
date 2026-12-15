@@ -2,6 +2,7 @@
 import os
 import sqlite3
 from contextlib import closing
+
 from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
 # ---------------------------------
@@ -30,11 +31,11 @@ class LessonInput(BaseModel):
 
 
 class Lesson(LessonInput):
-    slug: str
+    id: str
 
 
 class LessonSummary(BaseModel):
-    slug: str
+    id: str
     title: str
     url: HttpUrl | None
     tags: list[str]
@@ -42,20 +43,20 @@ class LessonSummary(BaseModel):
 
 examples = {
     "python-basics": Lesson(
-        slug="python-basics",
+        id="python-basics",
         title="Python basics",
         url="https://docs.python.org/3/tutorial/introduction.html",
         explanation="Try storing your name in a variable and printing it before reading the examples.",
         tags=["programming", "python"],
     ),
     "http-basics": Lesson(
-        slug="http-basics",
+        id="http-basics",
         title="HTTP basics",
         url="https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview",
         tags=["programming", "web"],
     ),
     "learning-with-retrieval": Lesson(
-        slug="learning-with-retrieval",
+        id="learning-with-retrieval",
         title="Practice active recall",
         explanation="Read a short section, put it aside, and write down what you remember. Compare your notes with the text.",
         tags=["study-skills"],
@@ -65,9 +66,9 @@ database_path = os.getenv("CONTENT_DATABASE", "db.sqlite3")
 # ---------------------------------
 
 
-def init_db() -> None:
+def init_db() -> None: # all temporary, TODO: move to real database
     with closing(sqlite3.connect(database_path)) as db, db:
-        db.execute("CREATE TABLE IF NOT EXISTS lessons (slug TEXT PRIMARY KEY, data TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS lessons (id TEXT PRIMARY KEY, data TEXT NOT NULL)")
 
 
 def list_lessons() -> list[Lesson]:
@@ -76,17 +77,17 @@ def list_lessons() -> list[Lesson]:
     return [*examples.values(), *(Lesson.model_validate_json(data) for (data,) in rows)]
 
 
-def get_lesson(slug: str) -> Lesson | None:
-    if slug in examples:
-        return examples[slug]
+def get_lesson(lesson_id: str) -> Lesson | None:
+    if lesson_id in examples:
+        return examples[lesson_id]
     with closing(sqlite3.connect(database_path)) as db:
-        row = db.execute("SELECT data FROM lessons WHERE slug = ?", (slug,)).fetchone()
+        row = db.execute("SELECT data FROM lessons WHERE id = ?", (lesson_id,)).fetchone()
     return Lesson.model_validate_json(row[0]) if row else None
 
 
 def create_lesson(data: LessonInput) -> Lesson:
-    lesson = Lesson(slug=uuid4().hex, **data.model_dump())
+    lesson = Lesson(id=uuid4().hex, **data.model_dump())
     with closing(sqlite3.connect(database_path)) as db, db:
-        db.execute("INSERT INTO lessons (slug, data) VALUES (?, ?)", (lesson.slug, lesson.model_dump_json()))
+        db.execute("INSERT INTO lessons (id, data) VALUES (?, ?)", (lesson.id, lesson.model_dump_json()))
     return lesson
 # ---------------------------------
