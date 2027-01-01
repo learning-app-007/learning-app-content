@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: {{ include "learning-app-content.name" . }}
+
+spec:
+  replicas: {{ .Values.replicaCount }}
+  strategy: { type: Recreate }
+
+  selector:
+    matchLabels:
+      app: {{ include "learning-app-content.name" . }}
+
+  template:
+    metadata:
+      labels:
+        app: {{ include "learning-app-content.name" . }}
+
+    spec:
+      volumes:
+      - name: content-data
+        persistentVolumeClaim:
+          claimName: content-data
+
+      containers:
+        - name: {{ include "learning-app-content.name" . }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.containerPort }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.health.path }}
+              port: {{ .Values.containerPort }}
+            initialDelaySeconds: {{ .Values.health.liveness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.health.liveness.periodSeconds }}
+
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.health.path }}
+              port: {{ .Values.containerPort }}
+            initialDelaySeconds: {{ .Values.health.readiness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.health.readiness.periodSeconds }}
+
+          env:
+            - name: CONTENT_DATABASE
+              value: /data/lessons.sqlite3
+          volumeMounts:
+            - name: content-data
+              mountPath: /data
